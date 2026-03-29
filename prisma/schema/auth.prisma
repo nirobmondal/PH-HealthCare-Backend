@@ -4,7 +4,7 @@ model User {
   email              String
   emailVerified      Boolean    @default(false)
   role               Role       @default(PATIENT)
-  stutus             UserStatus @default(ACTIVE)
+  status             UserStatus @default(ACTIVE)
   needPasswordChange Boolean    @default(false)
   isDeleted          Boolean    @default(false)
   deletedAt          DateTime?
@@ -13,6 +13,9 @@ model User {
   updatedAt          DateTime   @updatedAt
   sessions           Session[]
   accounts           Account[]
+  patient            Patient?
+  doctor             Doctor?
+  admin              Admin?
 
   @@unique([email])
   @@map("user")

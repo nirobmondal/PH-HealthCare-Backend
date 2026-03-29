@@ -1,10 +1,10 @@
 import app from "./app";
-import "dotenv/config";
+import { envVars } from "./app/config/env";
 
 const bootstrap = () => {
   try {
-    app.listen(process.env.PORT, () => {
-      console.log(`server is running on: http://localhost:${process.env.PORT}`);
+    app.listen(envVars.PORT, () => {
+      console.log(`server is running on: http://localhost:${envVars.PORT}`);
     });
   } catch (error) {
     console.log("Failed to start server", error);
