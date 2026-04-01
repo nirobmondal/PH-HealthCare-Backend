@@ -1,41 +1,63 @@
 import { Request, Response } from "express";
-import { authService } from "./auth.service";
+import { envVars } from "../../config/env";
+import AppError from "../../errorHelper/AppError";
+import { auth } from "../../lib/auth";
 import { catchAsync } from "../../shared/catchAsync";
 import { sendResponse } from "../../shared/sendResponse";
-import { StatusCodes } from "http-status-codes";
+import { CookieUtils } from "../../utils/cookie";
 import { tokenUtils } from "../../utils/token";
-import AppError from "../../errorHelper/AppError";
-import { envVars } from "../../config/env";
-import { auth } from "../../lib/auth";
-import { cookieUtils } from "../../utils/cookie";
+import { authService } from "./auth.service";
+import { StatusCodes } from "http-status-codes";
 
 const registerPatient = catchAsync(async (req: Request, res: Response) => {
   const payload = req.body;
 
-  await authService.registerPatient(payload);
+  const result = await authService.registerPatient(payload);
+
+  const { accessToken, refreshToken, token, ...rest } = result;
+
+  tokenUtils.setAccessTokenCookie(res, accessToken);
+  tokenUtils.setRefreshTokenCookie(res, refreshToken);
+  tokenUtils.setBetterAuthSessionCookie(res, token as string);
+
   sendResponse(res, {
     httpStatusCode: StatusCodes.CREATED,
     success: true,
     message: "Patient registered successfully",
-    data: null,
+    data: {
+      token,
+      accessToken,
+      refreshToken,
+      ...rest,
+    },
   });
 });
 
 const loginUser = catchAsync(async (req: Request, res: Response) => {
   const payload = req.body;
-
   const result = await authService.loginUser(payload);
+  const { accessToken, refreshToken, token, ...rest } = result;
+
+  tokenUtils.setAccessTokenCookie(res, accessToken);
+  tokenUtils.setRefreshTokenCookie(res, refreshToken);
+  tokenUtils.setBetterAuthSessionCookie(res, token);
+
   sendResponse(res, {
     httpStatusCode: StatusCodes.OK,
     success: true,
-    message: "Patient logged in successfully",
-    data: result,
+    message: "User logged in successfully",
+    data: {
+      token,
+      accessToken,
+      refreshToken,
+      ...rest,
+    },
   });
 });
 
 const getMe = catchAsync(async (req: Request, res: Response) => {
   const user = req.user;
-
+  console.log({ user });
   const result = await authService.getMe(user);
   sendResponse(res, {
     httpStatusCode: StatusCodes.OK,
@@ -58,9 +80,9 @@ const getNewToken = catchAsync(async (req: Request, res: Response) => {
 
   const { accessToken, refreshToken: newRefreshToken, sessionToken } = result;
 
-  tokenUtils.setAccessToken(res, accessToken);
-  tokenUtils.setRefreshToken(res, newRefreshToken);
-  tokenUtils.setBetterAuthSessionToken(res, sessionToken);
+  tokenUtils.setAccessTokenCookie(res, accessToken);
+  tokenUtils.setRefreshTokenCookie(res, newRefreshToken);
+  tokenUtils.setBetterAuthSessionCookie(res, sessionToken);
 
   sendResponse(res, {
     httpStatusCode: StatusCodes.OK,
@@ -85,9 +107,9 @@ const changePassword = catchAsync(async (req: Request, res: Response) => {
 
   const { accessToken, refreshToken, token } = result;
 
-  tokenUtils.setAccessToken(res, accessToken);
-  tokenUtils.setRefreshToken(res, refreshToken);
-  tokenUtils.setBetterAuthSessionToken(res, token as string);
+  tokenUtils.setAccessTokenCookie(res, accessToken);
+  tokenUtils.setRefreshTokenCookie(res, refreshToken);
+  tokenUtils.setBetterAuthSessionCookie(res, token as string);
 
   sendResponse(res, {
     httpStatusCode: StatusCodes.OK,
@@ -100,17 +122,17 @@ const changePassword = catchAsync(async (req: Request, res: Response) => {
 const logoutUser = catchAsync(async (req: Request, res: Response) => {
   const betterAuthSessionToken = req.cookies["better-auth.session_token"];
   const result = await authService.logoutUser(betterAuthSessionToken);
-  cookieUtils.clearCookie(res, "accessToken", {
+  CookieUtils.clearCookie(res, "accessToken", {
     httpOnly: true,
     secure: true,
     sameSite: "none",
   });
-  cookieUtils.clearCookie(res, "refreshToken", {
+  CookieUtils.clearCookie(res, "refreshToken", {
     httpOnly: true,
     secure: true,
     sameSite: "none",
   });
-  cookieUtils.clearCookie(res, "better-auth.session_token", {
+  CookieUtils.clearCookie(res, "better-auth.session_token", {
     httpOnly: true,
     secure: true,
     sameSite: "none",
@@ -198,8 +220,8 @@ const googleLoginSuccess = catchAsync(async (req: Request, res: Response) => {
 
   const { accessToken, refreshToken } = result;
 
-  tokenUtils.setAccessToken(res, accessToken);
-  tokenUtils.setRefreshToken(res, refreshToken);
+  tokenUtils.setAccessTokenCookie(res, accessToken);
+  tokenUtils.setRefreshTokenCookie(res, refreshToken);
   // ?redirect=//profile -> /profile
   const isValidRedirectPath =
     redirectPath.startsWith("/") && !redirectPath.startsWith("//");
@@ -218,9 +240,9 @@ export const authController = {
   loginUser,
   getMe,
   getNewToken,
+  changePassword,
   logoutUser,
   verifyEmail,
-  changePassword,
   forgetPassword,
   resetPassword,
   googleLogin,

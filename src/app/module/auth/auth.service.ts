@@ -1,20 +1,20 @@
-import { StatusCodes } from "http-status-codes";
+import { JwtPayload } from "jsonwebtoken";
 import { UserStatus } from "../../../generated/prisma/enums";
+import { envVars } from "../../config/env";
 import AppError from "../../errorHelper/AppError";
 import { IRequestUser } from "../../interfaces/requestUser.interface";
 import { auth } from "../../lib/auth";
 import { prisma } from "../../lib/prisma";
+import { jwtUtils } from "../../utils/jwt";
 import { tokenUtils } from "../../utils/token";
 import {
   IChangePasswordPayload,
-  ILoginPatientData,
-  IRegisterPatientData,
+  ILoginUserPayload,
+  IRegisterPatientPayload,
 } from "./auth.interface";
-import { JwtPayload } from "jsonwebtoken";
-import { envVars } from "../../config/env";
-import { jwtUtils } from "../../utils/jwt";
+import { StatusCodes } from "http-status-codes";
 
-const registerPatient = async (payload: IRegisterPatientData) => {
+const registerPatient = async (payload: IRegisterPatientPayload) => {
   const { name, email, password } = payload;
 
   const data = await auth.api.signUpEmail({
@@ -22,13 +22,18 @@ const registerPatient = async (payload: IRegisterPatientData) => {
       name,
       email,
       password,
+      //default values
+      // needsPasswordChange: false,
+      // role: Role.PATIENT
     },
   });
 
   if (!data.user) {
-    throw new Error("User registration failed");
+    // throw new Error("Failed to register patient");
+    throw new AppError(StatusCodes.BAD_REQUEST, "Failed to register patient");
   }
 
+  //TODO : Create Patient Profile In Transaction After Sign Up Of Patient In USer Model
   try {
     const patient = await prisma.$transaction(async (tx) => {
       const patientTx = await tx.patient.create({
@@ -42,7 +47,7 @@ const registerPatient = async (payload: IRegisterPatientData) => {
       return patientTx;
     });
 
-    const accessToken = tokenUtils.createAccessToken({
+    const accessToken = tokenUtils.getAccessToken({
       userId: data.user.id,
       role: data.user.role,
       name: data.user.name,
@@ -52,7 +57,7 @@ const registerPatient = async (payload: IRegisterPatientData) => {
       emailVerified: data.user.emailVerified,
     });
 
-    const refreshToken = tokenUtils.createRefreshToken({
+    const refreshToken = tokenUtils.getRefreshToken({
       userId: data.user.id,
       role: data.user.role,
       name: data.user.name,
@@ -64,24 +69,22 @@ const registerPatient = async (payload: IRegisterPatientData) => {
 
     return {
       ...data,
-      patient,
       accessToken,
       refreshToken,
+      patient,
     };
   } catch (error) {
     console.log("Transaction error : ", error);
-
     await prisma.user.delete({
       where: {
         id: data.user.id,
       },
     });
-
     throw error;
   }
 };
 
-const loginUser = async (payload: ILoginPatientData) => {
+const loginUser = async (payload: ILoginUserPayload) => {
   const { email, password } = payload;
 
   const data = await auth.api.signInEmail({
@@ -92,14 +95,14 @@ const loginUser = async (payload: ILoginPatientData) => {
   });
 
   if (data.user.status === UserStatus.BLOCKED) {
-    throw new Error("Your account is blocked. Please contact support.");
+    throw new AppError(StatusCodes.FORBIDDEN, "User is blocked");
   }
 
   if (data.user.isDeleted || data.user.status === UserStatus.DELETED) {
-    throw new Error("Your account has been deleted. Please contact support.");
+    throw new AppError(StatusCodes.NOT_FOUND, "User is deleted");
   }
 
-  const accessToken = tokenUtils.createAccessToken({
+  const accessToken = tokenUtils.getAccessToken({
     userId: data.user.id,
     role: data.user.role,
     name: data.user.name,
@@ -109,7 +112,7 @@ const loginUser = async (payload: ILoginPatientData) => {
     emailVerified: data.user.emailVerified,
   });
 
-  const refreshToken = tokenUtils.createRefreshToken({
+  const refreshToken = tokenUtils.getRefreshToken({
     userId: data.user.id,
     role: data.user.role,
     name: data.user.name,
@@ -185,7 +188,7 @@ const getNewToken = async (refreshToken: string, sessionToken: string) => {
 
   const data = verifiedRefreshToken.data as JwtPayload;
 
-  const newAccessToken = tokenUtils.createAccessToken({
+  const newAccessToken = tokenUtils.getAccessToken({
     userId: data.userId,
     role: data.role,
     name: data.name,
@@ -195,7 +198,7 @@ const getNewToken = async (refreshToken: string, sessionToken: string) => {
     emailVerified: data.emailVerified,
   });
 
-  const newRefreshToken = tokenUtils.createRefreshToken({
+  const newRefreshToken = tokenUtils.getRefreshToken({
     userId: data.userId,
     role: data.role,
     name: data.name,
@@ -261,7 +264,7 @@ const changePassword = async (
     });
   }
 
-  const accessToken = tokenUtils.createAccessToken({
+  const accessToken = tokenUtils.getAccessToken({
     userId: session.user.id,
     role: session.user.role,
     name: session.user.name,
@@ -271,7 +274,7 @@ const changePassword = async (
     emailVerified: session.user.emailVerified,
   });
 
-  const refreshToken = tokenUtils.createRefreshToken({
+  const refreshToken = tokenUtils.getRefreshToken({
     userId: session.user.id,
     role: session.user.role,
     name: session.user.name,
@@ -411,13 +414,13 @@ const googleLoginSuccess = async (session: Record<string, any>) => {
     });
   }
 
-  const accessToken = tokenUtils.createAccessToken({
+  const accessToken = tokenUtils.getAccessToken({
     userId: session.user.id,
     role: session.user.role,
     name: session.user.name,
   });
 
-  const refreshToken = tokenUtils.createRefreshToken({
+  const refreshToken = tokenUtils.getRefreshToken({
     userId: session.user.id,
     role: session.user.role,
     name: session.user.name,

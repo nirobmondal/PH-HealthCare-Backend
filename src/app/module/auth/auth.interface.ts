@@ -1,10 +1,10 @@
-export interface IRegisterPatientData {
-  name: string;
+export interface ILoginUserPayload {
   email: string;
   password: string;
 }
 
-export interface ILoginPatientData {
+export interface IRegisterPatientPayload {
+  name: string;
   email: string;
   password: string;
 }
