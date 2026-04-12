@@ -1,5 +1,5 @@
 import { Router } from "express";
-import { specialityRoutes } from "../module/speciality/speciality.route";
+import { specialityRoutes } from "../module/speciality/specialty.route";
 import { authRoutes } from "../module/auth/auth.route";
 import { userRoutes } from "../module/user/user.route";
 import { doctorRoutes } from "../module/doctor/doctor.route";

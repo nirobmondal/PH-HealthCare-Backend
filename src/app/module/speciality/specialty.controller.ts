@@ -1,11 +1,17 @@
 import { Request, Response } from "express";
-import { specialityService } from "./speciality.service";
+import { specialityService } from "./specialty.service";
 import { catchAsync } from "../../shared/catchAsync";
 import { sendResponse } from "../../shared/sendResponse";
 import { StatusCodes } from "http-status-codes";
 
 const createSpeciality = catchAsync(async (req: Request, res: Response) => {
-  const payload = req.body;
+  console.log("File:", req.file);
+  console.log("Payload:", req.body);
+
+  const payload = {
+    ...req.body,
+    icon: req.file?.path,
+  };
 
   const result = await specialityService.createSpeciality(payload);
   sendResponse(res, {
