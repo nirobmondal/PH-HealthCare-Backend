@@ -1,32 +1,39 @@
 import { Router } from "express";
 import { Role } from "../../../generated/prisma/enums";
-import { adminController } from "./admin.controller";
 import { checkAuth } from "../../middleware/checkAuth";
-import { updateAdminZodSchema } from "./admin.validation";
 import { validateRequest } from "../../middleware/validateRequest";
+import { AdminController } from "./admin.controller";
+import { updateAdminZodSchema } from "./admin.validation";
 
 const router = Router();
 
 router.get(
   "/",
   checkAuth(Role.ADMIN, Role.SUPER_ADMIN),
-  adminController.getAllAdmins,
+  AdminController.getAllAdmins,
 );
 router.get(
   "/:id",
   checkAuth(Role.ADMIN, Role.SUPER_ADMIN),
-  adminController.getAdminById,
+  AdminController.getAdminById,
 );
 router.patch(
   "/:id",
-  checkAuth(Role.ADMIN, Role.SUPER_ADMIN),
+  checkAuth(Role.SUPER_ADMIN),
   validateRequest(updateAdminZodSchema),
-  adminController.updateAdmin,
+  AdminController.updateAdmin,
 );
-router.delete(
-  "/:id",
-  checkAuth(Role.ADMIN, Role.SUPER_ADMIN),
-  adminController.deleteAdmin,
+router.delete("/:id", checkAuth(Role.SUPER_ADMIN), AdminController.deleteAdmin);
+
+router.patch(
+  "/change-user-status",
+  checkAuth(Role.SUPER_ADMIN, Role.ADMIN),
+  AdminController.changeUserStatus,
+);
+router.patch(
+  "/change-user-role",
+  checkAuth(Role.SUPER_ADMIN),
+  AdminController.changeUserRole,
 );
 
 export const adminRoutes = router;
